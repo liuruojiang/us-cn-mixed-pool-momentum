@@ -163,3 +163,23 @@ def test_live_preview_is_separate_and_expires(daily):
     assert "盘中假设" not in b.format_signal_report(history, live=False, now=now)
     assert "盘中报价已过期" in b.format_signal_report(history, live=True, now=now.replace(minute=3))
     pd.testing.assert_frame_equal(history, before)
+
+def test_nasdaq_verified_cross_provider_rounding(monkeypatch):
+    dates = pd.bdate_range("2020-08-20", "2020-08-28")
+    c = "159941.SZ"
+    monkeypatch.setattr(b, "VERIFIED_HISTORY_FIRST", {c: dates[0]})
+    bars = pd.DataFrame(dict(date=dates, open=[.611,.617,.627,.645,.664,.660,.668],
+                             close=[.611,.624,.640,.660,.648,.672,.678],
+                             high=[.612,.625,.647,.661,.667,.673,.690],
+                             low=[.607,.617,.627,.641,.637,.655,.646],
+                             volume=[185444,219792,276930,333445,613566,327392,470905]))
+    def parse():
+        return b._daily_bars(bars, c, dates[-1], "Eastmoney push2his kline")
+    correct = parse()
+    assert correct.close.tolist() == [.611,.623,.640,.659,.648,.671,.678]
+    assert "history_alignment" in correct.attrs
+    bars.loc[1, "high"] += .005
+    with pytest.raises(ValueError, match="rounding"):
+        parse()
+    bars.loc[0, "close"] = .610
+    assert "history_alignment" not in parse().attrs
