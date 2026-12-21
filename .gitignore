@@ -7,6 +7,7 @@ __pycache__/
 .cn_official_cache/
 outputs/tmp/
 outputs/cn_trading_days_cache*.csv
+outputs/subd_v14_confirmed_bars.json
 quant_param_scan_runs/**/daily_outputs/
 # Disposable pytest working directories; retained audit evidence stays tracked.
 outputs/adversarial_audit_20261024/pytest_tmp/

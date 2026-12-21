@@ -2,6 +2,10 @@
 
 ## Current Focus
 
+2026-12-21 本地 Sub-D 已升级至四 ETF V1.4。入口为 `poe_subd_four_etf_v1_4_bot.py`。25 日、得分开区间 (0.5, 5.5)、R² ≥ 0.25、Top 1、次一交易日开盘模拟成交。见 [版本记录](docs/subd_four_etf_v1_4_20261221.md)。V1.3 及历史账本保留。未发布到托管端，未下单。
+
+## Previous V1.3 audit
+
 2026-10-24 takeover audit identified two remaining P2 boundaries in the formal six-ETF V1.3. Both are repaired: reconcile all independently known 2026 calendar sessions even when prices and provider calendar agree on a hole; recognize Chinese/ASCII commas between explicit query ranges. Source SHA256: daf96cf4b39ab2919c9e8b7d82e74f96177748a1f4c5a6be2da7b5637e4965ca. Three independent reviewers rechecked data, reporting and math. Normal-input replay is exactly unchanged across 3597 rows and 105 columns, through 2026-09-30. Formal parameters, costs and same-close paper assumptions remain unchanged. No hosted deployment or orders.
 
 Latest repair, verification, user-authorized main synchronization and cleanup handoff: `docs/subd_six_etf_v1_3_takeover_fix_20261024.md`. Pre-repair failures remain in `outputs/takeover_audit_20261024/`; repaired evidence is in `outputs/takeover_fix_20261024/`. Preserve regression tests and frozen evidence. Old policy-blocked cleanup targets are listed in `outputs/audit_sync_20261024/cleanup_record.json` and must not be retried via another deletion tool.

@@ -1,0 +1,19 @@
+{
+  "source": "Tencent fqkline [qfq/front-adjusted; qfqday], Tencent fqkline [qfq/front-adjusted; qfq request; 513520.SH day verified vs Eastmoney fqt=1 (1729 rows through 2026-08-07; max close diff 0.001)]",
+  "module": "39bb9b4a5f9267cf04f26694eee9b3c2fa9ebc44f4f97b027dd7217109543a1a",
+  "reference": "13be61e95e4501f2326498e2139e5e6180621e754492b9b1ce310651b661a310",
+  "reference_path": "quant_param_scan_runs\\20261221_subd_four_v13_execution_stress\\daily\\open_25_10.csv.gz",
+  "inputs": {
+    "159915.SZ.csv.gz": "d9c20716840dad2d45e9ef7d6ff3927bc864690217e6146826898f6b99006632",
+    "159941.SZ.csv.gz": "c25ce4d9e33f06c9094439453fbb32e43254fdf1376b2dae43914277768a6af1",
+    "513520.SH.csv.gz": "21a0decc61c8d74d9adcd5890298d3c8c96ac12386555e38ebb7a6a837705134",
+    "518880.SH.csv.gz": "fd3d8e7fa4e8320946445ac161db0afadd2b7f71beb8dd45bebe1b11adc87460"
+  },
+  "rows": 3649,
+  "trades": 325,
+  "nav_max_error": 9.947598300641403e-14,
+  "one_way_cost": 0.001,
+  "cutoff": "2026-12-18",
+  "signal": "confirmed close",
+  "fill": "next session open"
+}
