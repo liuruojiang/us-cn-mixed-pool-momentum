@@ -182,4 +182,36 @@ def test_nasdaq_verified_cross_provider_rounding(monkeypatch):
     with pytest.raises(ValueError, match="rounding"):
         parse()
     bars.loc[0, "close"] = .610
+    bars.loc[1, "high"] -= .005
+    with pytest.raises(ValueError, match="signature"):
+        parse()
+    bars.loc[:, ["open", "close", "high", "low"]] *= .8
     assert "history_alignment" not in parse().attrs
+
+
+def test_unknown_history_gap_is_rejected_before_scoring(daily):
+    c = "159915.SZ"
+    close = daily.set_index("date")["signal_price_" + c]
+    missing = pd.Timestamp("2026-04-29")
+    known = pd.Timestamp("2021-02-08")
+    def validate(series):
+        b._validate_historical_close(c, series, close.index[-1], "frozen", close.index)
+    validate(close.drop(known))
+    with pytest.raises(RuntimeError, match="2026-04-29"):
+        validate(close.drop([known, missing]))
+    with pytest.raises(RuntimeError, match="2021-02-08"):
+        b._reject_unverified_gaps("159941.SZ", pd.DatetimeIndex([known]))
+
+
+def test_unconfirmed_history_is_not_reported_as_no_trades(daily, monkeypatch):
+    monkeypatch.setattr(b, "_get_daily_for_today", lambda **kw: (daily, "frozen"))
+    monkeypatch.setattr(b, "_now_bj", lambda: b.datetime(2026, 12, 21, 10, tzinfo=b.CN_TZ))
+    msg = MagicMock()
+    msg.__enter__.return_value = msg
+    monkeypatch.setattr(b.poe, "start_message", lambda: msg, raising=False)
+    b.SubDFourEtfV14Bot()._handle_performance("表现 2026-12-19 至 2026-12-21")
+    text = "".join(call.args[0] for call in msg.write.call_args_list)
+    assert "无已确认交易日" in text and "无调仓记录" not in text
+    assert not any("v14_trade" in c.kwargs["name"] for c in msg.attach_file.call_args_list)
+    partial = b.format_trade_records_table(daily, start="2026-12-17", end="2026-12-21")
+    assert "仅覆盖已确认交易日 2026-12-17 至 2026-12-18" in partial

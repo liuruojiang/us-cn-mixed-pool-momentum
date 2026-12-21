@@ -289,8 +289,12 @@ def _daily_bars(df: pd.DataFrame, code: str, end_date: pd.Timestamp, source: str
     if code == "159941.SZ" and source in ("akshare.fund_etf_hist_em daily close", "Eastmoney push2his kline"):
         window = data.loc["2020-08-20":"2020-08-28"]
         dates = pd.bdate_range("2020-08-20", "2020-08-28")
-        if (window.index.equals(dates) and tuple(window.close) ==
-                (0.611, 0.624, 0.640, 0.660, 0.648, 0.672, 0.678)):
+        eastmoney = (0.611, 0.624, 0.640, 0.660, 0.648, 0.672, 0.678)
+        tencent = (0.611, 0.623, 0.640, 0.659, 0.648, 0.671, 0.678)
+        if (window.index.equals(dates) and tuple(window.close) not in (eastmoney, tencent)
+                and (window.close.to_numpy() == eastmoney).sum() >= 4):
+            raise ValueError("159941 historical rounding signature changed; verify another provider")
+        if window.index.equals(dates) and tuple(window.close) == eastmoney:
             # Tencent fqkline QFQ snapshot through 2026-12-18 (validation.json).
             rows = dates[[1, 3, 5]]
             fields = ["open", "close", "high", "low"]
@@ -382,6 +386,15 @@ def _validate_adjusted_close_continuity(code: str, close: pd.Series, source: str
     )
 
 
+def _reject_unverified_gaps(code: str, missing: pd.DatetimeIndex) -> None:
+    # The frozen acceptance ledger contains this one historical valuation gap.
+    # Never infer a suspension for a different symbol or a new missing date.
+    if code == "159915.SZ":
+        missing = missing.drop(pd.Timestamp("2021-02-08"), errors="ignore")
+    if len(missing):
+        raise RuntimeError(f"{code} 缺少 {missing[0].date()} 已上市交易日行情，暂停计算")
+
+
 def _validate_historical_close(
     code: str, close: pd.Series, end_date: pd.Timestamp, source: str,
     expected_sessions: pd.DatetimeIndex | None = None,
@@ -417,6 +430,9 @@ def _validate_historical_close(
             )
         if end >= anchor + pd.Timedelta(days=2 * LOOKBACK) and len(observed) < LOOKBACK:
             raise RuntimeError(f"{source} history has insufficient scoring rows for {code}")
+    if expected_sessions is not None:
+        window = expected_sessions[(expected_sessions >= observed.index[0]) & (expected_sessions <= end)]
+        _reject_unverified_gaps(code, window.difference(observed.index))
     _validate_adjusted_close_continuity(code, observed, source)
 
 
@@ -2228,6 +2244,9 @@ def _build_v14_daily(end_date=None, data_state="confirmed", now=None):
     if last != confirmed or any(last_by_asset[c] != last for c in ASSETS):
         raise RuntimeError(f"四只 ETF 尚未齐备至 {confirmed.date()}，暂停生成新信号")
     flags = _price_forward_fill_flags(raw, prices, list(ASSETS))
+    # Also protect replays and cache reads which bypass per-provider selection.
+    for code in ASSETS:
+        _reject_unverified_gaps(code, flags.index[flags[code]])
     daily = build_curves(prices, config, opens=opens, price_ffill_flags=flags)[0].reset_index()
     daily = _attach_signal_prices(daily, prices)
     daily = _attach_price_fill_metadata(daily, flags)
@@ -3363,10 +3382,18 @@ def trade_records_frame(daily, start=None, end=None):
 
 
 def format_trade_records_table(daily, limit=20, start=None, end=None):
+    dates = pd.to_datetime(daily["date"])
+    first = dates.min() if start is None else pd.Timestamp(start).normalize()
+    last = dates.max() if end is None else pd.Timestamp(end).normalize()
+    if not dates.between(first, last).any():
+        raise ValueError("该区间无已确认交易日，无法判断调仓情况")
     records = trade_records_frame(daily, start, end)
     lines = [f"### 开盘调仓记录（{len(records)} 条，前复权价格）", ""]
+    if first < dates.min() or last > dates.max():
+        covered = dates[dates.between(first, last)]
+        lines += [f"仅覆盖已确认交易日 {covered.min().date()} 至 {covered.max().date()}，其余日期未核实。", ""]
     if records.empty:
-        return "\n".join(lines + ["该时段无调仓记录。\n"])
+        return "\n".join(lines + ["已确认区间无调仓记录。\n"])
     lines += ["| 信号日 | 开盘日 | 调仓前 | 开盘目标 | 卖价 | 买价 | 成本 | 结果 |",
               "|:--|:--|:--|:--|--:|--:|--:|:--|"]
     for r in records.head(limit).itertuples():
@@ -3666,8 +3693,8 @@ class SubDFourEtfV14Bot:
                     msg.write(f"N/A: {_exception_na_reason(exc)}\n\n")
                 else:
                     record_window = daily[(daily["date"] >= start) & (daily["date"] <= end)]
-                    file_start = start if record_window.empty or len(record_ranges) > 1 else record_window["date"].iloc[0]
-                    file_end = end if record_window.empty or len(record_ranges) > 1 else record_window["date"].iloc[-1]
+                    file_start = record_window["date"].iloc[0]
+                    file_end = record_window["date"].iloc[-1]
                     csv_name = f"subd_v14_trade_records_{pd.Timestamp(file_start).date()}_{pd.Timestamp(file_end).date()}.csv"
                     try:
                         msg.attach_file(
