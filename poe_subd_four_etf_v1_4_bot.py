@@ -286,13 +286,15 @@ def _daily_bars(df: pd.DataFrame, code: str, end_date: pd.Timestamp, source: str
     # Eastmoney's historic rounding differs from the pinned Tencent edition.
     # Match the entire seven-session signature, including unchanged neighbours.
     # Never adjust just the close or transplant an old basis after rebasing.
-    if code == "159941.SZ" and source in ("akshare.fund_etf_hist_em daily close", "Eastmoney push2his kline"):
+    if code == "159941.SZ":
         window = data.loc["2020-08-20":"2020-08-28"]
         dates = pd.bdate_range("2020-08-20", "2020-08-28")
         eastmoney = (0.611, 0.624, 0.640, 0.660, 0.648, 0.672, 0.678)
         tencent = (0.611, 0.623, 0.640, 0.659, 0.648, 0.671, 0.678)
         if (window.index.equals(dates) and tuple(window.close) not in (eastmoney, tencent)
-                and (window.close.to_numpy() == eastmoney).sum() >= 4):
+                and any((window.close.to_numpy() == known).any() for known in (eastmoney, tencent))):
+            # A partial change is not proof of a new adjustment basis. Try a
+            # different complete series. Never splice rows from another edition.
             raise ValueError("159941 historical rounding signature changed; verify another provider")
         if window.index.equals(dates) and tuple(window.close) == eastmoney:
             # Tencent fqkline QFQ snapshot through 2026-12-18 (validation.json).

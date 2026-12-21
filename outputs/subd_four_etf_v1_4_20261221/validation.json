@@ -1,6 +1,6 @@
 {
   "source": "Tencent fqkline [qfq/front-adjusted; qfqday], Tencent fqkline [qfq/front-adjusted; qfq request; 513520.SH day verified vs Eastmoney fqt=1 (1729 rows through 2026-08-07; max close diff 0.001)]",
-  "module": "d040f6dfce870df83005f21b7f49dba0bfa2d24a3a1fd3188f374bc01b1cb7f0",
+  "module": "e6f18695f8a6fe867a8fbb407e3a89d99c1fc2a4b23775da16c744198b1478fd",
   "reference": "13be61e95e4501f2326498e2139e5e6180621e754492b9b1ce310651b661a310",
   "reference_path": "quant_param_scan_runs\\20261221_subd_four_v13_execution_stress\\daily\\open_25_10.csv.gz",
   "inputs": {

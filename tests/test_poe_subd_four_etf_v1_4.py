@@ -185,6 +185,13 @@ def test_nasdaq_verified_cross_provider_rounding(monkeypatch):
     bars.loc[1, "high"] -= .005
     with pytest.raises(ValueError, match="signature"):
         parse()
+    bars["close"] = correct.close.to_numpy()
+    for provider in ("Tencent fqkline", "Eastmoney push2his kline", "akshare.fund_etf_hist_em daily close"):
+        for i in range(len(bars)):
+            changed = bars.copy()
+            changed.loc[i, "close"] += .001
+            with pytest.raises(ValueError, match="signature"):
+                b._daily_bars(changed, c, dates[-1], provider)
     bars.loc[:, ["open", "close", "high", "low"]] *= .8
     assert "history_alignment" not in parse().attrs
 
